@@ -15,30 +15,32 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
   <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', 'sans-serif'],
-          },
-          colors: {
-            studio: {
-              bg: '#F7F6F2',
-              card: '#FFFFFF',
-              ink: '#1C1B18',
-              muted: '#6B6860',
-              subtle: '#E5E2D9',
-              accent: '#234E44',
-              accentSoft: '#E6F0ED',
-              brass: '#A67C37',
-              brassSoft: '#F8F1E3',
-              danger: '#B42318',
-              dangerSoft: '#FEF3F2',
+    if (typeof tailwind !== 'undefined') {
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'system-ui', 'sans-serif'],
+            },
+            colors: {
+              studio: {
+                bg: '#F7F6F2',
+                card: '#FFFFFF',
+                ink: '#1C1B18',
+                muted: '#6B6860',
+                subtle: '#E5E2D9',
+                accent: '#234E44',
+                accentSoft: '#E6F0ED',
+                brass: '#A67C37',
+                brassSoft: '#F8F1E3',
+                danger: '#B42318',
+                dangerSoft: '#FEF3F2',
+              },
             },
           },
         },
-      },
-    };
+      };
+    }
   </script>
 
   <style>
@@ -223,7 +225,7 @@
             </div>
             <h2 class="text-sm font-bold text-white">Portal Admin</h2>
             <p class="mt-1 text-xs leading-relaxed text-white/75">
-              Akses Dashboard, Data Staff, Manajemen Proyek, Penggajian &amp; Slip Gaji.
+              Akses Dashboard, Data Staff, Manajemen Proyek, Financial, Penggajian &amp; Slip Gaji.
             </p>
           </div>
           <div class="mt-4 flex items-center text-xs font-semibold text-amber-300">
@@ -331,6 +333,9 @@
         </button>
         <button type="button" data-tab="proyek-mgmt" data-admin-only="true" onclick="switchTab('proyek-mgmt')" class="tab-btn hidden whitespace-nowrap rounded-xl border border-transparent px-3.5 py-2 text-xs font-semibold text-studio-muted transition hover:bg-studio-bg">
           Manajemen Proyek
+        </button>
+        <button type="button" data-tab="financial" data-admin-only="true" onclick="switchTab('financial')" class="tab-btn hidden whitespace-nowrap rounded-xl border border-transparent px-3.5 py-2 text-xs font-semibold text-studio-muted transition hover:bg-studio-bg">
+          Financial
         </button>
         <button type="button" data-tab="bonus" onclick="switchTab('bonus')" class="tab-btn whitespace-nowrap rounded-xl border border-transparent px-3.5 py-2 text-xs font-semibold text-studio-muted transition hover:bg-studio-bg">
           Bonus Proyek
@@ -868,6 +873,101 @@
               </tr>
             </thead>
             <tbody id="projectMgmtBody" class="divide-y divide-studio-subtle bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 6B: FINANCIAL PROYEK & PEMBAGIAN POS (ADMIN) ==================== -->
+    <section id="tab-financial" class="tab-section hidden space-y-6">
+      <!-- Header & Kontrol Filter -->
+      <div class="rounded-2xl border border-studio-subtle bg-white p-5 shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 class="text-base font-bold text-studio-ink">Financial Proyek &amp; Pembagian Pos Keuangan</h2>
+            <p class="mt-0.5 text-xs text-studio-muted">
+              Catat uang masuk proyek dan lihat alokasi otomatis ke setiap pos • Pos Bonus otomatis mengikuti <strong>Rate Bonus (%)</strong> masing-masing proyek
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="openFinancialPotsModal()" class="rounded-xl border border-studio-accent bg-white px-3.5 py-2 text-xs font-semibold text-studio-accent transition hover:bg-studio-accentSoft">
+              Atur Pos Keuangan
+            </button>
+            <button id="finSyncTerminBtn" type="button" onclick="syncPaidTerminsToFinancial()" class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100">
+              <span>Sinkronkan Termin Lunas</span>
+              <span id="finSyncTerminBadge" class="hidden rounded-full bg-emerald-700 px-1.5 py-0.5 text-[10px] font-bold text-white">0</span>
+            </button>
+            <button type="button" onclick="openFinancialEntryModal()" class="rounded-xl bg-studio-accent px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-studio-accent/90">
+              + Catat Uang Masuk
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          <select id="finYearFilter" onchange="renderFinancial()" class="rounded-xl border border-studio-subtle bg-studio-bg px-3 py-2 text-xs font-semibold text-studio-ink"></select>
+          <select id="finMonthFilter" onchange="renderFinancial()" class="rounded-xl border border-studio-subtle bg-studio-bg px-3 py-2 text-xs font-semibold text-studio-ink"></select>
+          <select id="finProjectFilter" onchange="renderFinancial()" class="rounded-xl border border-studio-subtle bg-studio-bg px-3 py-2 text-xs font-semibold text-studio-ink"></select>
+        </div>
+      </div>
+
+      <!-- KPI Ringkasan Keuangan -->
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="rounded-2xl border border-studio-subtle bg-white p-5 shadow-sm">
+          <p class="text-xs font-medium text-studio-muted">Total Uang Masuk</p>
+          <p id="finKpiTotalIn" class="mt-1.5 text-2xl font-extrabold text-studio-accent">Rp 0</p>
+          <p id="finKpiTxCount" class="mt-1 text-[11px] text-studio-muted">0 transaksi masuk</p>
+        </div>
+        <div class="rounded-2xl border border-studio-subtle bg-white p-5 shadow-sm">
+          <p class="text-xs font-medium text-studio-muted">Alokasi Bonus Tim Proyek</p>
+          <p id="finKpiBonusTotal" class="mt-1.5 text-2xl font-extrabold text-studio-brass">Rp 0</p>
+          <p id="finKpiBonusNote" class="mt-1 text-[11px] text-studio-muted">Otomatis sesuai % rate proyek</p>
+        </div>
+        <div class="rounded-2xl border border-studio-subtle bg-white p-5 shadow-sm">
+          <p class="text-xs font-medium text-studio-muted">Status Pemindahan ke Pos</p>
+          <p id="finKpiDistributed" class="mt-1.5 text-lg font-extrabold text-emerald-700">Sudah: Rp 0</p>
+          <p id="finKpiUndistributed" class="mt-0.5 text-xs font-semibold text-amber-700">Belum dipindah: Rp 0</p>
+        </div>
+        <div class="rounded-2xl border border-studio-subtle bg-white p-5 shadow-sm">
+          <p class="text-xs font-medium text-studio-muted">Sisa Piutang Termin Proyek</p>
+          <p id="finKpiReceivable" class="mt-1.5 text-2xl font-extrabold text-rose-700">Rp 0</p>
+          <p id="finKpiReceivableNote" class="mt-1 text-[11px] text-studio-muted">Sinkron dari Manajemen Proyek</p>
+        </div>
+      </div>
+
+      <!-- Kartu Akumulasi Alokasi Per Pos -->
+      <div class="rounded-2xl border border-studio-subtle bg-white p-5 shadow-sm">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-studio-ink">Akumulasi Pembagian Per Pos Keuangan</h3>
+            <p id="finPotsSubtitle" class="text-xs text-studio-muted">Total alokasi rupiah per pos sesuai filter aktif</p>
+          </div>
+          <button type="button" onclick="openFinancialPotsModal()" class="text-xs font-semibold text-studio-accent hover:underline">
+            Ubah Daftar &amp; Persentase Pos →
+          </button>
+        </div>
+        <div id="finPotsGrid" class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3"></div>
+      </div>
+
+      <!-- Tabel Riwayat Uang Masuk & Rincian Pos -->
+      <div class="rounded-2xl border border-studio-subtle bg-white p-5 shadow-sm">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-studio-ink">Riwayat Uang Masuk &amp; Rincian Pos Pembagian</h3>
+            <p class="text-xs text-studio-muted">Klik status distribusi untuk menandai apakah dana sudah dipindahkan ke rekening/kantong masing-masing pos</p>
+          </div>
+        </div>
+        <div class="overflow-x-auto rounded-xl border border-studio-subtle">
+          <table class="min-w-full divide-y divide-studio-subtle text-left text-xs">
+            <thead class="bg-studio-bg text-[11px] font-semibold uppercase text-studio-muted">
+              <tr>
+                <th class="px-3 py-2.5">Tanggal &amp; Proyek</th>
+                <th class="px-3 py-2.5 text-right">Uang Masuk</th>
+                <th class="px-3 py-2.5">Pembagian Pos Otomatis</th>
+                <th class="px-3 py-2.5">Distribusi Dana</th>
+                <th class="px-3 py-2.5 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="finEntriesBody" class="divide-y divide-studio-subtle bg-white"></tbody>
           </table>
         </div>
       </div>
@@ -1701,6 +1801,10 @@
           <span><strong class="text-studio-ink">Hapus semua daftar proyek &amp; bonus proyek</strong></span>
         </label>
         <label class="flex items-start gap-2.5 cursor-pointer">
+          <input id="clearFinancialCheck" type="checkbox" class="mt-0.5 rounded" />
+          <span><strong class="text-studio-ink">Hapus semua riwayat uang masuk Financial</strong> (pengaturan daftar pos tetap dipertahankan)</span>
+        </label>
+        <label class="flex items-start gap-2.5 cursor-pointer">
           <input id="clearStaffCheck" type="checkbox" class="mt-0.5 rounded" />
           <span><strong class="text-studio-ink">Hapus juga daftar staff kontrak &amp; freelance</strong> (opsional, biarkan tidak dicentang jika nama staff masih dipakai)</span>
         </label>
@@ -1723,6 +1827,159 @@
       <div class="mt-5 flex justify-end gap-2">
         <button type="button" onclick="closeImportConfirmModal()" class="rounded-xl border border-studio-subtle px-4 py-2 text-xs font-semibold text-studio-muted">Batal</button>
         <button type="button" onclick="confirmImportBackupData()" class="rounded-xl bg-studio-accent px-4 py-2 text-xs font-semibold text-white hover:bg-studio-accent/90">Ya, Pulihkan Data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Catat / Edit Uang Masuk Financial -->
+  <div id="financialEntryModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4">
+    <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+      <div class="mb-4 flex items-center justify-between">
+        <h3 id="feModalTitle" class="text-base font-bold text-studio-ink">Catat Uang Masuk Proyek</h3>
+        <button type="button" onclick="closeFinancialEntryModal()" class="text-sm font-bold text-studio-muted hover:text-studio-ink">✕</button>
+      </div>
+      <form onsubmit="saveFinancialEntryModal(event)" class="space-y-4">
+        <input type="hidden" id="feId" />
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div>
+            <label for="feDate" class="mb-1 block text-xs font-semibold text-studio-ink">Tanggal Masuk *</label>
+            <input id="feDate" type="date" required class="w-full rounded-xl border border-studio-subtle bg-studio-bg px-3 py-2 text-xs font-medium text-studio-ink" />
+          </div>
+          <div class="sm:col-span-2">
+            <label for="feProject" class="mb-1 block text-xs font-semibold text-studio-ink">Proyek *</label>
+            <select id="feProject" onchange="handleFeProjectChange()" class="w-full rounded-xl border border-studio-subtle bg-studio-bg px-3 py-2 text-xs font-semibold text-studio-ink"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div>
+            <label for="feTermin" class="mb-1 block text-xs font-semibold text-studio-ink">Sumber Termin</label>
+            <select id="feTermin" onchange="handleFeTerminChange()" class="w-full rounded-xl border border-studio-subtle bg-studio-bg px-3 py-2 text-xs font-semibold text-studio-ink">
+              <option value="dp">DP (20%)</option>
+              <option value="t1">Termin 1 (40%)</option>
+              <option value="t2">Termin 2 (30%)</option>
+              <option value="lunas">Pelunasan (10%)</option>
+              <option value="other">Adendum / Tambahan</option>
+            </select>
+          </div>
+          <div>
+            <label for="feAmount" class="mb-1 block text-xs font-semibold text-studio-ink">Nominal Uang Masuk (Rp) *</label>
+            <input id="feAmount" type="number" min="0" required value="0" oninput="updateFinancialEntryPreview()" class="w-full rounded-xl border border-studio-subtle bg-white px-3 py-2 text-sm font-bold text-studio-accent" />
+          </div>
+          <div>
+            <label for="feBonusPercent" class="mb-1 block text-xs font-semibold text-studio-ink">Rate Bonus Proyek (%)</label>
+            <input id="feBonusPercent" type="number" min="0" max="100" step="0.1" value="5" oninput="updateFinancialEntryPreview()" class="w-full rounded-xl border border-studio-subtle bg-studio-bg px-3 py-2 text-sm font-bold text-studio-brass" />
+          </div>
+        </div>
+
+        <div id="feBonusHint" class="rounded-xl bg-studio-brassSoft/70 px-3.5 py-2 text-[11px] font-medium text-studio-brass">
+          Pos Bonus Tim Proyek otomatis mengikuti Rate Bonus proyek yang dipilih.
+        </div>
+
+        <div id="feSyncTerminWrap" class="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs">
+          <label class="flex items-center gap-2 cursor-pointer font-semibold text-emerald-800">
+            <input id="feSyncTermin" type="checkbox" checked class="rounded" />
+            <span>Otomatis tandai termin ini <strong>LUNAS</strong> di menu Manajemen Proyek</span>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label for="feMethod" class="mb-1 block text-xs font-semibold text-studio-ink">Rekening / Metode Penerima</label>
+            <input id="feMethod" type="text" placeholder="Contoh: Transfer BCA Studio" class="w-full rounded-xl border border-studio-subtle bg-studio-bg px-3 py-2 text-xs text-studio-ink" />
+          </div>
+          <div>
+            <label for="feNotes" class="mb-1 block text-xs font-semibold text-studio-ink">Catatan</label>
+            <input id="feNotes" type="text" placeholder="Contoh: Pembayaran termin tahap 1" class="w-full rounded-xl border border-studio-subtle bg-studio-bg px-3 py-2 text-xs text-studio-ink" />
+          </div>
+        </div>
+
+        <label class="flex items-center gap-2 cursor-pointer text-xs font-semibold text-studio-ink">
+          <input id="feDistributed" type="checkbox" class="rounded" />
+          <span>Dana sudah dipindahkan ke masing-masing rekening/pos</span>
+        </label>
+
+        <!-- Preview Pembagian Pos Real-Time -->
+        <div class="rounded-xl border border-studio-subtle bg-studio-bg/70 p-4">
+          <div class="mb-2 flex items-center justify-between">
+            <span class="text-xs font-bold text-studio-ink">Preview Pembagian Pos Otomatis</span>
+            <span class="text-[10px] font-medium text-studio-muted">Bonus Proyek dipotong dahulu, sisa dibagi sesuai % pos</span>
+          </div>
+          <div id="feSplitPreview" class="space-y-1.5 text-xs"></div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeFinancialEntryModal()" class="rounded-xl border border-studio-subtle px-4 py-2 text-xs font-semibold text-studio-muted">Batal</button>
+          <button type="submit" class="rounded-xl bg-studio-accent px-5 py-2 text-xs font-semibold text-white">Simpan Uang Masuk</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Atur Daftar & Persentase Pos Keuangan -->
+  <div id="financialPotsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4">
+    <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+      <div class="mb-3 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-studio-ink">Atur Pos Pembagian Keuangan</h3>
+          <p class="text-xs text-studio-muted">Tambah, ubah nama, rekening tujuan, dan persentase pembagian dana setelah Bonus Proyek</p>
+        </div>
+        <button type="button" onclick="closeFinancialPotsModal()" class="text-sm font-bold text-studio-muted hover:text-studio-ink">✕</button>
+      </div>
+
+      <!-- Info Pos Bonus Proyek -->
+      <div class="mb-4 rounded-xl border border-studio-brass/30 bg-studio-brassSoft/70 p-3.5 text-xs text-studio-ink">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-bold text-studio-brass">Pos 0 — Bonus Tim Proyek (Otomatis)</span>
+          <span class="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold text-studio-brass">Mengikuti Rate % Proyek</span>
+        </div>
+        <p class="mt-1 text-[11px] text-studio-muted">
+          Setiap uang masuk dari proyek akan langsung menyisihkan <strong>Rate Bonus (%)</strong> milik proyek tersebut ke Pos Bonus Tim Proyek. Sisa dananya kemudian dibagi <strong>100%</strong> ke pos-pos yang Anda atur di bawah ini.
+        </p>
+      </div>
+
+      <form onsubmit="saveFinancialPotsModal(event)" class="space-y-4">
+        <div id="fpListContainer" class="space-y-2.5"></div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <button type="button" onclick="addFinancialPotRow()" class="rounded-xl border border-dashed border-studio-accent bg-studio-accentSoft/40 px-3.5 py-2 text-xs font-semibold text-studio-accent hover:bg-studio-accentSoft">
+            + Tambah Pos Baru
+          </button>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-medium text-studio-muted">Total Persentase Pos (dari Sisa):</span>
+            <span id="fpTotalBadge" class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">100%</span>
+          </div>
+        </div>
+
+        <div id="fpTotalWarning" class="hidden rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700">
+          Total persentase pos harus tepat 100% agar pembagian dana pas tanpa selisih.
+        </div>
+
+        <div id="fpSimPreview" class="rounded-xl border border-studio-subtle bg-studio-bg p-3.5 text-[11px] text-studio-muted"></div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeFinancialPotsModal()" class="rounded-xl border border-studio-subtle px-4 py-2 text-xs font-semibold text-studio-muted">Batal</button>
+          <button type="submit" class="rounded-xl bg-studio-accent px-5 py-2 text-xs font-semibold text-white">Simpan Pengaturan Pos</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Konfirmasi Hapus Transaksi Financial -->
+  <div id="deleteFinancialConfirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+      <h3 class="text-base font-bold text-rose-700">Hapus Catatan Uang Masuk?</h3>
+      <p class="mt-2 text-xs leading-relaxed text-studio-muted">
+        Apakah Anda yakin ingin menghapus transaksi <strong id="deleteFinancialLabel" class="text-studio-ink"></strong>? Status termin di Manajemen Proyek tidak otomatis dibatalkan.
+      </p>
+      <div class="mt-5 flex justify-end gap-2">
+        <button type="button" onclick="closeDeleteFinancialConfirm()" class="rounded-xl border border-studio-subtle px-4 py-2 text-xs font-semibold text-studio-muted hover:bg-studio-bg">
+          Batal
+        </button>
+        <button type="button" onclick="confirmDeleteFinancial()" class="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700">
+          Ya, Hapus
+        </button>
       </div>
     </div>
   </div>
@@ -1785,6 +2042,33 @@
     const STANDARD_END_MIN = 17 * 60;
     const MIN_DAILY_WORK_MIN = 8 * 60;
     const MIN_OVERTIME_THRESHOLD_MIN = 30;
+
+    // Daftar Pos Pembagian Keuangan Default (Total = 100% dari sisa setelah Bonus Proyek)
+    const DEFAULT_FINANCIAL_POTS = [
+      { id: 'pot-ops', name: 'Operasional & Gaji Studio', percent: 45, color: 'emerald', account: 'Rekening Operasional Studio' },
+      { id: 'pot-profit', name: 'Profit / Owner', percent: 25, color: 'amber', account: 'Rekening Utama / Owner' },
+      { id: 'pot-reserve', name: 'Dana Cadangan (Reserve)', percent: 15, color: 'sky', account: 'Tabungan Cadangan' },
+      { id: 'pot-dev', name: 'Pengembangan & Aset', percent: 10, color: 'indigo', account: 'Kantong Investasi & Aset' },
+      { id: 'pot-tax', name: 'Pajak & Legalitas', percent: 5, color: 'rose', account: 'Kantong Pajak PT' },
+    ];
+
+    const TERMIN_LABELS = {
+      dp: 'DP (20%)',
+      t1: 'Termin 1 (40%)',
+      t2: 'Termin 2 (30%)',
+      lunas: 'Pelunasan (10%)',
+      other: 'Tambahan / Lainnya',
+    };
+
+    const POT_COLOR_THEMES = {
+      emerald: { badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', bar: 'bg-emerald-600', text: 'text-emerald-700', dot: 'bg-emerald-500' },
+      teal: { badge: 'bg-teal-50 text-teal-700 border-teal-200', bar: 'bg-teal-600', text: 'text-teal-700', dot: 'bg-teal-500' },
+      amber: { badge: 'bg-amber-50 text-amber-800 border-amber-200', bar: 'bg-amber-500', text: 'text-amber-700', dot: 'bg-amber-500' },
+      sky: { badge: 'bg-sky-50 text-sky-700 border-sky-200', bar: 'bg-sky-600', text: 'text-sky-700', dot: 'bg-sky-500' },
+      indigo: { badge: 'bg-indigo-50 text-indigo-700 border-indigo-200', bar: 'bg-indigo-600', text: 'text-indigo-700', dot: 'bg-indigo-500' },
+      rose: { badge: 'bg-rose-50 text-rose-700 border-rose-200', bar: 'bg-rose-500', text: 'text-rose-700', dot: 'bg-rose-500' },
+      slate: { badge: 'bg-slate-100 text-slate-700 border-slate-200', bar: 'bg-slate-600', text: 'text-slate-700', dot: 'bg-slate-500' },
+    };
 
     // ==================== DATA PRESENSI REAL 2026 ====================
     const REAL_SHAFIQ_2026_TUPLES = [
@@ -2345,6 +2629,8 @@
         ],
         dailyLogs: [...shafiqLogs, ...dellaLogs, ...yusranLogs],
         freelanceLogs: [...fikriLogs],
+        financialPots: DEFAULT_FINANCIAL_POTS.map((p) => ({ ...p })),
+        financialEntries: [],
         projects: [
           {
             id: 'proj-indra-2026',
@@ -2461,6 +2747,17 @@
             : def.freelanceStaff,
           dailyLogs: Array.isArray(parsed.dailyLogs) ? parsed.dailyLogs : def.dailyLogs,
           freelanceLogs: Array.isArray(parsed.freelanceLogs) ? parsed.freelanceLogs : def.freelanceLogs,
+          financialPots:
+            Array.isArray(parsed.financialPots) && parsed.financialPots.length
+              ? parsed.financialPots.map((p, idx) => ({
+                  id: p.id || `pot-${idx + 1}`,
+                  name: String(p.name || 'Pos Keuangan'),
+                  percent: Number(p.percent) || 0,
+                  color: POT_COLOR_THEMES[p.color] ? p.color : 'emerald',
+                  account: String(p.account || ''),
+                }))
+              : def.financialPots,
+          financialEntries: Array.isArray(parsed.financialEntries) ? parsed.financialEntries : def.financialEntries,
           projects: Array.isArray(parsed.projects)
             ? parsed.projects.map((p) => ({
                 ...p,
@@ -2537,6 +2834,7 @@
     let pendingAdminEntryFromLanding = false;
     let pendingDeleteProjectId = null;
     let pendingDeleteStaff = null;
+    let pendingDeleteFinancialId = null;
     let pendingImportData = null;
     let isCloudSyncing = false;
 
@@ -2661,6 +2959,12 @@
               phases: normalizeProjectPhases(p),
             }));
           }
+          if (Array.isArray(json.data.financialPots) && json.data.financialPots.length) {
+            state.financialPots = json.data.financialPots;
+          }
+          if (Array.isArray(json.data.financialEntries)) {
+            state.financialEntries = json.data.financialEntries;
+          }
           if (json.data.adminPin) {
             state.adminPin = String(json.data.adminPin);
           }
@@ -2704,6 +3008,8 @@
           dailyLogs: state.dailyLogs,
           freelanceLogs: state.freelanceLogs,
           projects: state.projects,
+          financialPots: state.financialPots,
+          financialEntries: state.financialEntries,
           adminPin: state.adminPin,
         });
         if (!res || !res.ok) throw new Error((res && res.error) || 'Gagal push data.');
@@ -2771,6 +3077,14 @@
 
     function cloudSyncProjects() {
       cloudActionBackground({ action: 'save_projects', projects: state.projects });
+    }
+
+    function cloudSyncFinancial() {
+      cloudActionBackground({
+        action: 'save_financial',
+        financialPots: state.financialPots,
+        financialEntries: state.financialEntries,
+      });
     }
 
     function cloudSyncSettings() {
@@ -3002,6 +3316,11 @@
       state.projects.forEach((p) => {
         if (Number(p.year)) yrs.add(Number(p.year));
       });
+      (state.financialEntries || []).forEach((e) => {
+        if (e && e.date && /^\d{4}/.test(String(e.date))) {
+          yrs.add(Number(String(e.date).slice(0, 4)));
+        }
+      });
       return Array.from(yrs)
         .filter((y) => !isNaN(y) && y > 2020)
         .sort((a, b) => b - a);
@@ -3109,7 +3428,7 @@
       const projYearOptsHtml =
         '<option value="ALL">Semua Tahun</option>' +
         projectYears.map((y) => `<option value="${y}">${y}</option>`).join('');
-      ['pmYearFilter', 'bonusYearFilter'].forEach((id) => {
+      ['pmYearFilter', 'bonusYearFilter', 'finYearFilter'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) {
           const prev = el.value || 'ALL';
@@ -3126,6 +3445,23 @@
           el.value = state.activeMonth;
         }
       });
+
+      const finMonthEl = document.getElementById('finMonthFilter');
+      if (finMonthEl) {
+        const prev = finMonthEl.value || 'ALL';
+        finMonthEl.innerHTML = '<option value="ALL">Semua Bulan</option>' + monthOptsHtml;
+        finMonthEl.value = prev === 'ALL' || MONTHS.includes(prev) ? prev : 'ALL';
+      }
+
+      const finProjFilterEl = document.getElementById('finProjectFilter');
+      if (finProjFilterEl) {
+        const prev = finProjFilterEl.value || 'ALL';
+        finProjFilterEl.innerHTML =
+          '<option value="ALL">Semua Proyek</option>' +
+          '<option value="__NON_PROJECT__">Non-Proyek / Lainnya</option>' +
+          state.projects.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (${escapeHtml(p.year || '')})</option>`).join('');
+        finProjFilterEl.value = Array.from(finProjFilterEl.options).some((o) => o.value === prev) ? prev : 'ALL';
+      }
 
       ['p1Month', 'p2Month', 'p3Month'].forEach((id) => {
         const el = document.getElementById(id);
@@ -3390,6 +3726,7 @@
         renderFreelanceLogs();
       }
       if (tabName === 'proyek-mgmt') renderProjectManagement();
+      if (tabName === 'financial') renderFinancial();
       if (tabName === 'bonus') renderProjects();
       if (tabName === 'payroll') renderPayroll();
       if (tabName === 'slip') {
@@ -4899,39 +5236,61 @@
       const proj = state.projects.find((p) => p.id === projectId);
       if (!proj) return;
       proj.termin = normalizeProjectTermin(proj);
-      proj.termin[terminKey].paid = !proj.termin[terminKey].paid;
+      const nextPaid = !proj.termin[terminKey].paid;
+      proj.termin[terminKey].paid = nextPaid;
+
+      let syncedFinancial = false;
+      if (nextPaid) {
+        syncedFinancial = ensureFinancialEntryForTermin(proj, terminKey);
+      }
+
       saveState();
       cloudSyncProjects();
+      if (syncedFinancial) cloudSyncFinancial();
       renderAll();
-      showToast(`Status termin ${terminKey.toUpperCase()} proyek ${proj.name} diperbarui.`);
+
+      if (nextPaid && syncedFinancial) {
+        showToast(`Termin ${terminKey.toUpperCase()} proyek ${proj.name} ditandai LUNAS & otomatis dicatat di Financial!`);
+      } else if (!nextPaid) {
+        showToast(`Status termin ${terminKey.toUpperCase()} proyek ${proj.name} diubah ke Belum Lunas.`, 'warning');
+      } else {
+        showToast(`Status termin ${terminKey.toUpperCase()} proyek ${proj.name} diperbarui.`);
+      }
     }
 
     function openProjectMgmtModal(id = '') {
+      if (state.role !== 'admin') {
+        showToast('Hanya Mode Admin yang dapat mengelola proyek.', 'warning');
+        return;
+      }
       const p = id ? state.projects.find((x) => x.id === id) : null;
-      const t = p ? normalizeProjectTermin(p) : null;
+      const t = p ? normalizeProjectTermin(p) : normalizeProjectTermin({ value: 0 });
+      const defYear = Number(state.activeYear) || 2026;
 
       document.getElementById('pmModalTitle').textContent = p ? 'Edit Proyek' : 'Tambah Proyek Baru';
       document.getElementById('pmId').value = p ? p.id : '';
-      document.getElementById('pmCode').value = p ? p.code || '' : `JA-${String(state.activeYear).slice(-2)}-${String(state.projects.length + 1).padStart(3, '0')}`;
-      document.getElementById('pmName').value = p ? p.name : '';
+      document.getElementById('pmCode').value = p
+        ? p.code || ''
+        : `JA-${String(defYear).slice(-2)}-${String(state.projects.length + 1).padStart(3, '0')}`;
+      document.getElementById('pmName').value = p ? p.name || '' : '';
       document.getElementById('pmClient').value = p ? p.client || '' : '';
       document.getElementById('pmCategory').value = p ? p.category || 'Arsitektur & Interior' : 'Arsitektur & Interior';
       document.getElementById('pmLocation').value = p ? p.location || '' : '';
-      document.getElementById('pmYear').value = p ? p.year : state.activeYear;
+      document.getElementById('pmYear').value = p ? Number(p.year) || defYear : defYear;
       document.getElementById('pmArea').value = p ? Number(p.area) || 0 : 150;
       document.getElementById('pmPic').value = p ? p.pic || '' : state.staffList[0]?.name || '';
       document.getElementById('pmStatus').value = p ? p.status || 'Berjalan' : 'Berjalan';
       document.getElementById('pmValue').value = p ? Number(p.value) || 0 : 0;
-      document.getElementById('pmBonusPercent').value = p && p.bonusPercent !== undefined ? p.bonusPercent : 5;
+      document.getElementById('pmBonusPercent').value = p && p.bonusPercent !== undefined ? Number(p.bonusPercent) : 5;
 
-      document.getElementById('pmDpAmount').value = t ? t.dp.amount : 0;
-      document.getElementById('pmDpPaid').checked = t ? t.dp.paid : false;
-      document.getElementById('pmT1Amount').value = t ? t.t1.amount : 0;
-      document.getElementById('pmT1Paid').checked = t ? t.t1.paid : false;
-      document.getElementById('pmT2Amount').value = t ? t.t2.amount : 0;
-      document.getElementById('pmT2Paid').checked = t ? t.t2.paid : false;
-      document.getElementById('pmLunasAmount').value = t ? t.lunas.amount : 0;
-      document.getElementById('pmLunasPaid').checked = t ? t.lunas.paid : false;
+      document.getElementById('pmDpAmount').value = Number(t.dp.amount) || 0;
+      document.getElementById('pmDpPaid').checked = Boolean(t.dp.paid);
+      document.getElementById('pmT1Amount').value = Number(t.t1.amount) || 0;
+      document.getElementById('pmT1Paid').checked = Boolean(t.t1.paid);
+      document.getElementById('pmT2Amount').value = Number(t.t2.amount) || 0;
+      document.getElementById('pmT2Paid').checked = Boolean(t.t2.paid);
+      document.getElementById('pmLunasAmount').value = Number(t.lunas.amount) || 0;
+      document.getElementById('pmLunasPaid').checked = Boolean(t.lunas.paid);
 
       document.getElementById('pmDeadline').value = p ? p.deadline || '' : '';
       document.getElementById('pmNotes').value = p ? p.notes || '' : '';
@@ -4950,17 +5309,29 @@
     }
 
     function autoCalcProjectTermin(force = false) {
-      const val = Number(document.getElementById('pmValue')?.value) || 0;
+      const val = Math.max(0, Math.round(Number(document.getElementById('pmValue')?.value) || 0));
       const dpEl = document.getElementById('pmDpAmount');
       const t1El = document.getElementById('pmT1Amount');
       const t2El = document.getElementById('pmT2Amount');
-      const luEl = document.getElementById('pmLunasAmount');
-      const curSum = (Number(dpEl.value) || 0) + (Number(t1El.value) || 0) + (Number(t2El.value) || 0) + (Number(luEl.value) || 0);
-      if (force || curSum === 0 || !document.getElementById('pmId').value) {
-        dpEl.value = Math.round(val * 0.2);
-        t1El.value = Math.round(val * 0.4);
-        t2El.value = Math.round(val * 0.3);
-        luEl.value = Math.max(0, val - Number(dpEl.value) - Number(t1El.value) - Number(t2El.value));
+      const lunasEl = document.getElementById('pmLunasAmount');
+      if (!dpEl || !t1El || !t2El || !lunasEl) return;
+
+      const isExisting = Boolean(document.getElementById('pmId')?.value);
+      const currentSum =
+        (Number(dpEl.value) || 0) +
+        (Number(t1El.value) || 0) +
+        (Number(t2El.value) || 0) +
+        (Number(lunasEl.value) || 0);
+
+      if (force || !isExisting || currentSum === 0) {
+        const dp = Math.round(val * 0.2);
+        const t1 = Math.round(val * 0.4);
+        const t2 = Math.round(val * 0.3);
+        const lunas = Math.max(0, val - dp - t1 - t2);
+        dpEl.value = dp;
+        t1El.value = t1;
+        t2El.value = t2;
+        lunasEl.value = lunas;
       }
     }
 
@@ -4969,34 +5340,38 @@
       const pct = Number(document.getElementById('pmBonusPercent')?.value) || 0;
       const pool = Math.round(val * (pct / 100));
       const el = document.getElementById('pmBonusPreview');
-      if (el) el.textContent = `Pool Bonus: ${formatRp(pool)} (${pct}% dari Nilai Proyek)`;
+      if (el) {
+        el.textContent = `Pool Bonus: ${formatRp(pool)} (${pct}% dari Nilai Proyek)`;
+      }
     }
 
     function saveProjectMgmtModal(e) {
       e.preventDefault();
+      if (state.role !== 'admin') return;
+
       const id = document.getElementById('pmId').value;
       const name = document.getElementById('pmName').value.trim();
       if (!name) return;
 
-      const value = Number(document.getElementById('pmValue').value) || 0;
+      const year = Number(document.getElementById('pmYear').value) || Number(state.activeYear) || 2026;
+      const pic = document.getElementById('pmPic').value || state.staffList[0]?.name || '';
+      const value = Math.max(0, Math.round(Number(document.getElementById('pmValue').value) || 0));
       const bonusPercent = Number(document.getElementById('pmBonusPercent').value) || 0;
-      const year = Number(document.getElementById('pmYear').value) || Number(state.activeYear);
-      const pic = document.getElementById('pmPic').value;
 
       const payload = {
-        code: document.getElementById('pmCode').value.trim(),
+        code: (document.getElementById('pmCode').value || '').trim() || `JA-${String(year).slice(-2)}-${String(state.projects.length + 1).padStart(3, '0')}`,
         name,
-        client: document.getElementById('pmClient').value.trim(),
-        category: document.getElementById('pmCategory').value,
-        location: document.getElementById('pmLocation').value.trim(),
+        client: (document.getElementById('pmClient').value || '').trim() || '-',
+        category: document.getElementById('pmCategory').value || 'Arsitektur & Interior',
+        location: (document.getElementById('pmLocation').value || '').trim() || '-',
         year,
         area: Number(document.getElementById('pmArea').value) || 0,
         pic,
-        status: document.getElementById('pmStatus').value,
+        status: document.getElementById('pmStatus').value || 'Berjalan',
         value,
         bonusPercent,
-        deadline: document.getElementById('pmDeadline').value,
-        notes: document.getElementById('pmNotes').value.trim(),
+        deadline: document.getElementById('pmDeadline').value || '',
+        notes: (document.getElementById('pmNotes').value || '').trim(),
         termin: {
           dp: { amount: Number(document.getElementById('pmDpAmount').value) || 0, paid: document.getElementById('pmDpPaid').checked },
           t1: { amount: Number(document.getElementById('pmT1Amount').value) || 0, paid: document.getElementById('pmT1Paid').checked },
@@ -5005,14 +5380,16 @@
         },
       };
 
+      let savedProj = null;
       if (id) {
         const existing = state.projects.find((p) => p.id === id);
         if (existing) {
           Object.assign(existing, payload);
           existing.phases = normalizeProjectPhases(existing);
+          savedProj = existing;
         }
       } else {
-        state.projects.unshift({
+        savedProj = {
           id: `proj-${Date.now()}`,
           ...payload,
           phases: {
@@ -5020,14 +5397,764 @@
             p2: { done: false, month: state.activeMonth, year, lead: pic, support: '', split: '70:30' },
             p3: { done: false, month: state.activeMonth, year, lead: pic, support: '', split: '70:30' },
           },
+        };
+        state.projects.unshift(savedProj);
+      }
+
+      // Sinkronkan termin yang ditandai Lunas ke menu Financial jika belum tercatat
+      let addedFinancialCount = 0;
+      if (savedProj) {
+        ['dp', 't1', 't2', 'lunas'].forEach((k) => {
+          if (savedProj.termin[k] && savedProj.termin[k].paid) {
+            if (ensureFinancialEntryForTermin(savedProj, k)) addedFinancialCount += 1;
+          }
         });
       }
 
       saveState();
       cloudSyncProjects();
+      if (addedFinancialCount > 0) cloudSyncFinancial();
       closeProjectMgmtModal();
+      populateSelects();
       renderAll();
-      showToast(`Proyek ${name} berhasil disimpan.`);
+      showToast(
+        addedFinancialCount > 0
+          ? `Proyek ${name} disimpan & ${addedFinancialCount} termin lunas otomatis dicatat di Financial.`
+          : `Proyek ${name} berhasil disimpan.`
+      );
+    }
+
+    // ==================== TAB 6B: FINANCIAL PROYEK & PEMBAGIAN POS ====================
+    function getEffectiveEntryBonusPercent(entry) {
+      if (!entry) return 0;
+      if (entry.projectId && entry.projectId !== '__NON_PROJECT__') {
+        const proj = state.projects.find((p) => p.id === entry.projectId);
+        if (proj && !entry.customBonusOverride) {
+          return Number(proj.bonusPercent) || 0;
+        }
+      }
+      return Number(entry.bonusPercent) || 0;
+    }
+
+    function calcFinancialBreakdown(amount, bonusPercent, potsList = state.financialPots) {
+      const totalAmount = Math.max(0, Math.round(Number(amount) || 0));
+      const safeBonusPct = Math.max(0, Math.min(100, Number(bonusPercent) || 0));
+      const bonusAmount = Math.round(totalAmount * (safeBonusPct / 100));
+      const remaining = Math.max(0, totalAmount - bonusAmount);
+
+      const activePots = Array.isArray(potsList) && potsList.length ? potsList : DEFAULT_FINANCIAL_POTS;
+      const sumPotPct = activePots.reduce((acc, p) => acc + (Number(p.percent) || 0), 0);
+
+      let allocatedRem = 0;
+      const potItems = activePots.map((pot) => {
+        const pct = Number(pot.percent) || 0;
+        const shareRatio = sumPotPct > 0 ? pct / sumPotPct : 0;
+        const potAmount = Math.round(remaining * shareRatio);
+        allocatedRem += potAmount;
+        const effectivePct = totalAmount > 0 ? (potAmount / totalAmount) * 100 : (100 - safeBonusPct) * shareRatio;
+        return {
+          id: pot.id,
+          name: pot.name,
+          color: POT_COLOR_THEMES[pot.color] ? pot.color : 'emerald',
+          account: pot.account || '',
+          configPercent: pct,
+          effectivePercent: Math.round(effectivePct * 100) / 100,
+          amount: potAmount,
+        };
+      });
+
+      // Penyesuaian selisih pembulatan agar total selalu persis sama dengan nominal masuk
+      const diff = remaining - allocatedRem;
+      if (diff !== 0 && potItems.length > 0) {
+        let largestIdx = 0;
+        for (let i = 1; i < potItems.length; i++) {
+          if (potItems[i].amount > potItems[largestIdx].amount) largestIdx = i;
+        }
+        potItems[largestIdx].amount = Math.max(0, potItems[largestIdx].amount + diff);
+      }
+
+      return {
+        totalAmount,
+        bonusPercent: safeBonusPct,
+        bonusAmount,
+        remaining,
+        pots: potItems,
+      };
+    }
+
+    function ensureFinancialEntryForTermin(proj, terminKey) {
+      if (!proj || !['dp', 't1', 't2', 'lunas'].includes(terminKey)) return false;
+      const t = normalizeProjectTermin(proj);
+      const item = t[terminKey];
+      const amt = Number(item && item.amount) || 0;
+      if (!item || !item.paid || amt <= 0) return false;
+
+      if (!Array.isArray(state.financialEntries)) state.financialEntries = [];
+      const alreadyExists = state.financialEntries.some(
+        (e) => e.projectId === proj.id && e.terminKey === terminKey
+      );
+      if (alreadyExists) return false;
+
+      state.financialEntries.unshift({
+        id: `fin-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        date: getTodayLocalDateString(),
+        projectId: proj.id,
+        projectName: proj.name,
+        terminKey,
+        amount: amt,
+        bonusPercent: Number(proj.bonusPercent) || 0,
+        customBonusOverride: false,
+        method: 'Transfer Bank',
+        notes: `Sinkron otomatis dari termin ${TERMIN_LABELS[terminKey] || terminKey.toUpperCase()}`,
+        distributed: false,
+      });
+      return true;
+    }
+
+    function getUnsyncedPaidTermins() {
+      const list = [];
+      const entries = Array.isArray(state.financialEntries) ? state.financialEntries : [];
+      state.projects.forEach((p) => {
+        const t = normalizeProjectTermin(p);
+        ['dp', 't1', 't2', 'lunas'].forEach((k) => {
+          const amt = Number(t[k].amount) || 0;
+          if (t[k].paid && amt > 0) {
+            const exists = entries.some((e) => e.projectId === p.id && e.terminKey === k);
+            if (!exists) {
+              list.push({ project: p, terminKey: k, amount: amt });
+            }
+          }
+        });
+      });
+      return list;
+    }
+
+    function syncPaidTerminsToFinancial() {
+      const unsynced = getUnsyncedPaidTermins();
+      if (!unsynced.length) {
+        showToast('Semua termin yang berstatus Lunas di Manajemen Proyek sudah tercatat di Financial.');
+        return;
+      }
+      let count = 0;
+      unsynced.forEach(({ project, terminKey }) => {
+        if (ensureFinancialEntryForTermin(project, terminKey)) count += 1;
+      });
+      saveState();
+      cloudSyncFinancial();
+      populateSelects();
+      renderAll();
+      showToast(`${count} termin lunas dari Manajemen Proyek berhasil disinkronkan ke Financial!`);
+    }
+
+    function renderFinancial() {
+      if (!Array.isArray(state.financialEntries)) state.financialEntries = [];
+      if (!Array.isArray(state.financialPots) || !state.financialPots.length) {
+        state.financialPots = DEFAULT_FINANCIAL_POTS.map((p) => ({ ...p }));
+      }
+
+      const yearFilter = document.getElementById('finYearFilter')?.value || 'ALL';
+      const monthFilter = document.getElementById('finMonthFilter')?.value || 'ALL';
+      const projFilter = document.getElementById('finProjectFilter')?.value || 'ALL';
+
+      // Update badge jumlah termin lunas yang belum disinkronkan
+      const unsynced = getUnsyncedPaidTermins();
+      const syncBadge = document.getElementById('finSyncTerminBadge');
+      if (syncBadge) {
+        syncBadge.textContent = String(unsynced.length);
+        syncBadge.classList.toggle('hidden', unsynced.length === 0);
+      }
+
+      const filtered = state.financialEntries
+        .filter((e) => {
+          const dt = String(e.date || '');
+          const y = /^\d{4}/.test(dt) ? dt.slice(0, 4) : '';
+          const mIdx = /^\d{4}-\d{2}/.test(dt) ? Number(dt.slice(5, 7)) - 1 : -1;
+          const mLabel = mIdx >= 0 && mIdx < 12 ? MONTHS[mIdx] : '';
+
+          const matchYear = yearFilter === 'ALL' || y === String(yearFilter);
+          const matchMonth = monthFilter === 'ALL' || mLabel === monthFilter;
+          const matchProj =
+            projFilter === 'ALL' ||
+            (projFilter === '__NON_PROJECT__'
+              ? !e.projectId || e.projectId === '__NON_PROJECT__'
+              : e.projectId === projFilter);
+          return matchYear && matchMonth && matchProj;
+        })
+        .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+
+      // Akumulasi KPI & Per Pos
+      let totalIn = 0;
+      let totalBonus = 0;
+      let totalDistributed = 0;
+      let totalUndistributed = 0;
+      const potTotals = {};
+      state.financialPots.forEach((p) => {
+        potTotals[p.id] = 0;
+      });
+
+      const computedRows = filtered.map((entry) => {
+        const effBonusPct = getEffectiveEntryBonusPercent(entry);
+        const bd = calcFinancialBreakdown(entry.amount, effBonusPct, state.financialPots);
+        totalIn += bd.totalAmount;
+        totalBonus += bd.bonusAmount;
+        if (entry.distributed) totalDistributed += bd.totalAmount;
+        else totalUndistributed += bd.totalAmount;
+        bd.pots.forEach((pt) => {
+          potTotals[pt.id] = (potTotals[pt.id] || 0) + pt.amount;
+        });
+        return { entry, breakdown: bd };
+      });
+
+      // Hitung piutang termin proyek sesuai filter proyek/tahun
+      let receivable = 0;
+      let unpaidTerminCount = 0;
+      state.projects.forEach((p) => {
+        if (projFilter !== 'ALL' && projFilter !== '__NON_PROJECT__' && p.id !== projFilter) return;
+        if (projFilter === '__NON_PROJECT__') return;
+        if (yearFilter !== 'ALL' && String(p.year) !== String(yearFilter)) return;
+        const t = normalizeProjectTermin(p);
+        ['dp', 't1', 't2', 'lunas'].forEach((k) => {
+          const amt = Number(t[k].amount) || 0;
+          if (!t[k].paid && amt > 0) {
+            receivable += amt;
+            unpaidTerminCount += 1;
+          }
+        });
+      });
+
+      const setTxt = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+      };
+      setTxt('finKpiTotalIn', formatRp(totalIn));
+      setTxt('finKpiTxCount', `${filtered.length} transaksi masuk`);
+      setTxt('finKpiBonusTotal', formatRp(totalBonus));
+      const avgBonusPct = totalIn > 0 ? Math.round((totalBonus / totalIn) * 1000) / 10 : 0;
+      setTxt('finKpiBonusNote', totalIn > 0 ? `${avgBonusPct}% efektif dari total uang masuk` : 'Otomatis sesuai % rate proyek');
+      setTxt('finKpiDistributed', `Sudah: ${formatRp(totalDistributed)}`);
+      setTxt('finKpiUndistributed', `Belum dipindah: ${formatRp(totalUndistributed)}`);
+      setTxt('finKpiReceivable', formatRp(receivable));
+      setTxt('finKpiReceivableNote', `${unpaidTerminCount} termin proyek belum lunas`);
+
+      const subEl = document.getElementById('finPotsSubtitle');
+      if (subEl) {
+        const parts = [];
+        if (yearFilter !== 'ALL') parts.push(`Tahun ${yearFilter}`);
+        if (monthFilter !== 'ALL') parts.push(`Bulan ${monthFilter}`);
+        if (projFilter === '__NON_PROJECT__') parts.push('Non-Proyek');
+        else if (projFilter !== 'ALL') {
+          const pr = state.projects.find((p) => p.id === projFilter);
+          if (pr) parts.push(pr.name);
+        }
+        subEl.textContent = parts.length ? `Filter aktif: ${parts.join(' • ')}` : 'Menampilkan akumulasi seluruh periode & proyek';
+      }
+
+      // Render Kartu Per Pos
+      const grid = document.getElementById('finPotsGrid');
+      if (grid) {
+        const bonusSharePct = totalIn > 0 ? Math.round((totalBonus / totalIn) * 1000) / 10 : 0;
+        const bonusCardHtml = `
+          <div class="rounded-2xl border border-studio-brass/40 bg-studio-brassSoft/40 p-4">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-1.5">
+                  <span class="h-2 w-2 rounded-full bg-studio-brass"></span>
+                  <h4 class="text-xs font-bold text-studio-ink">Bonus Tim Proyek</h4>
+                </div>
+                <p class="mt-0.5 text-[10px] text-studio-muted">Otomatis mengikuti % Rate Bonus proyek</p>
+              </div>
+              <span class="rounded-full border border-studio-brass/30 bg-white px-2 py-0.5 text-[10px] font-bold text-studio-brass">Dinamis</span>
+            </div>
+            <p class="mt-3 text-xl font-extrabold text-studio-brass">${formatRp(totalBonus)}</p>
+            <div class="mt-2 flex items-center justify-between text-[10px] font-semibold text-studio-muted">
+              <span>Porsi dari Uang Masuk</span>
+              <span>${bonusSharePct}%</span>
+            </div>
+            <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white">
+              <div class="h-full rounded-full bg-studio-brass" style="width:${Math.min(100, bonusSharePct)}%"></div>
+            </div>
+          </div>
+        `;
+
+        const customCardsHtml = state.financialPots
+          .map((pot) => {
+            const theme = POT_COLOR_THEMES[pot.color] || POT_COLOR_THEMES.emerald;
+            const val = potTotals[pot.id] || 0;
+            const sharePct = totalIn > 0 ? Math.round((val / totalIn) * 1000) / 10 : 0;
+            return `
+              <div class="rounded-2xl border border-studio-subtle bg-studio-bg/40 p-4">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="flex items-center gap-1.5">
+                      <span class="h-2 w-2 rounded-full ${theme.dot}"></span>
+                      <h4 class="text-xs font-bold text-studio-ink">${escapeHtml(pot.name)}</h4>
+                    </div>
+                    <p class="mt-0.5 text-[10px] text-studio-muted">${escapeHtml(pot.account || 'Kantong alokasi studio')}</p>
+                  </div>
+                  <span class="rounded-full border px-2 py-0.5 text-[10px] font-bold ${theme.badge}">${Number(pot.percent) || 0}% sisa</span>
+                </div>
+                <p class="mt-3 text-xl font-extrabold ${theme.text}">${formatRp(val)}</p>
+                <div class="mt-2 flex items-center justify-between text-[10px] font-semibold text-studio-muted">
+                  <span>Porsi dari Uang Masuk</span>
+                  <span>${sharePct}%</span>
+                </div>
+                <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-studio-subtle">
+                  <div class="h-full rounded-full ${theme.bar}" style="width:${Math.min(100, sharePct)}%"></div>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        grid.innerHTML = bonusCardHtml + customCardsHtml;
+      }
+
+      // Render Tabel Riwayat Uang Masuk
+      const tbody = document.getElementById('finEntriesBody');
+      if (!tbody) return;
+      if (!computedRows.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-8 text-center text-xs text-studio-muted">Belum ada catatan uang masuk${
+          unsynced.length ? ` — klik tombol <strong>Sinkronkan Termin Lunas (${unsynced.length})</strong> atau <strong>+ Catat Uang Masuk</strong> di atas.` : '.'
+        }</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = computedRows
+        .map(({ entry, breakdown }) => {
+          const proj = state.projects.find((p) => p.id === entry.projectId);
+          const displayProject =
+            entry.projectId === '__NON_PROJECT__' || !entry.projectId
+              ? 'Non-Proyek / Lainnya'
+              : proj
+              ? proj.name
+              : entry.projectName || 'Proyek';
+          const terminLabel = TERMIN_LABELS[entry.terminKey] || 'Pembayaran';
+
+          const chips = [];
+          if (breakdown.bonusAmount > 0 || breakdown.bonusPercent > 0) {
+            chips.push(
+              `<span class="inline-flex items-center gap-1 rounded-lg border border-studio-brass/30 bg-studio-brassSoft px-2 py-0.5 text-[10px] font-semibold text-studio-brass">Bonus (${breakdown.bonusPercent}%): <strong>${formatRp(breakdown.bonusAmount)}</strong></span>`
+            );
+          }
+          breakdown.pots.forEach((pt) => {
+            const theme = POT_COLOR_THEMES[pt.color] || POT_COLOR_THEMES.emerald;
+            chips.push(
+              `<span class="inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10px] font-semibold ${theme.badge}">${escapeHtml(pt.name)}: <strong>${formatRp(pt.amount)}</strong></span>`
+            );
+          });
+
+          return `
+            <tr class="hover:bg-studio-bg/50 align-top">
+              <td class="px-3 py-3">
+                <div class="font-bold text-studio-ink">${escapeHtml(displayProject)}</div>
+                <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-studio-muted">
+                  <span>${formatDateShortID(entry.date)}</span>
+                  <span class="rounded bg-studio-accentSoft px-1.5 py-0.5 text-[10px] font-bold text-studio-accent">${escapeHtml(terminLabel)}</span>
+                </div>
+                ${entry.notes && entry.notes !== '-' ? `<div class="mt-1 text-[11px] text-studio-muted">${escapeHtml(entry.notes)}</div>` : ''}
+              </td>
+              <td class="whitespace-nowrap px-3 py-3 text-right">
+                <div class="font-extrabold text-studio-ink">${formatRp(breakdown.totalAmount)}</div>
+                <div class="text-[10px] text-studio-muted">${escapeHtml(entry.method || 'Transfer')}</div>
+              </td>
+              <td class="px-3 py-3">
+                <div class="flex flex-wrap gap-1.5">${chips.join('')}</div>
+              </td>
+              <td class="whitespace-nowrap px-3 py-3">
+                <button
+                  type="button"
+                  onclick="toggleFinancialDistributed('${escapeHtml(entry.id)}')"
+                  class="rounded-full border px-2.5 py-1 text-[10px] font-bold transition ${
+                    entry.distributed
+                      ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                      : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                  }"
+                >
+                  ${entry.distributed ? 'Sudah Dipindah ✓' : 'Belum Dipindah'}
+                </button>
+              </td>
+              <td class="whitespace-nowrap px-3 py-3 text-right">
+                <button type="button" onclick="openFinancialEntryModal('${escapeHtml(entry.id)}')" class="mr-1.5 rounded-lg border border-studio-subtle px-2.5 py-1 text-[11px] font-semibold text-studio-ink hover:border-studio-accent hover:text-studio-accent">Edit</button>
+                <button type="button" onclick="openDeleteFinancialConfirm('${escapeHtml(entry.id)}')" class="rounded-lg border border-rose-200 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50">Hapus</button>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    function openFinancialEntryModal(id = '') {
+      const existing = id ? (state.financialEntries || []).find((e) => e.id === id) : null;
+      document.getElementById('feModalTitle').textContent = existing ? 'Edit Uang Masuk' : 'Catat Uang Masuk Proyek';
+      document.getElementById('feId').value = existing ? existing.id : '';
+      document.getElementById('feDate').value = existing ? existing.date : getTodayLocalDateString();
+
+      const projEl = document.getElementById('feProject');
+      if (projEl) {
+        projEl.innerHTML =
+          state.projects.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (${escapeHtml(p.client || '-')} • Bonus ${Number(p.bonusPercent) || 0}%)</option>`).join('') +
+          '<option value="__NON_PROJECT__">Non-Proyek / Pemasukan Lainnya</option>';
+        if (existing) {
+          projEl.value = existing.projectId || '__NON_PROJECT__';
+        } else if (state.projects.length) {
+          projEl.value = state.projects[0].id;
+        } else {
+          projEl.value = '__NON_PROJECT__';
+        }
+      }
+
+      document.getElementById('feTermin').value = existing ? existing.terminKey || 'dp' : 'dp';
+      document.getElementById('feMethod').value = existing ? existing.method || '' : 'Transfer BCA Studio';
+      document.getElementById('feNotes').value = existing && existing.notes !== '-' ? existing.notes : '';
+      document.getElementById('feDistributed').checked = existing ? Boolean(existing.distributed) : false;
+
+      if (existing) {
+        document.getElementById('feAmount').value = Number(existing.amount) || 0;
+        document.getElementById('feBonusPercent').value = getEffectiveEntryBonusPercent(existing);
+        updateFeTerminSyncVisibility();
+        updateFinancialEntryPreview();
+      } else {
+        handleFeProjectChange();
+      }
+
+      const modal = document.getElementById('financialEntryModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeFinancialEntryModal() {
+      const modal = document.getElementById('financialEntryModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function updateFeTerminSyncVisibility() {
+      const projId = document.getElementById('feProject')?.value || '__NON_PROJECT__';
+      const terminKey = document.getElementById('feTermin')?.value || 'other';
+      const wrap = document.getElementById('feSyncTerminWrap');
+      const isProjectTermin = projId !== '__NON_PROJECT__' && ['dp', 't1', 't2', 'lunas'].includes(terminKey);
+      if (wrap) wrap.classList.toggle('hidden', !isProjectTermin);
+    }
+
+    function handleFeProjectChange() {
+      const projId = document.getElementById('feProject')?.value || '__NON_PROJECT__';
+      const proj = state.projects.find((p) => p.id === projId);
+      const bonusEl = document.getElementById('feBonusPercent');
+      const hintEl = document.getElementById('feBonusHint');
+      const terminEl = document.getElementById('feTermin');
+
+      if (proj) {
+        const rate = Number(proj.bonusPercent) || 0;
+        if (bonusEl) bonusEl.value = rate;
+        if (hintEl) {
+          hintEl.textContent = `Otomatis mengikuti Rate Bonus proyek ${proj.name}: ${rate}% (Nilai Proyek: ${formatRp(proj.value)}).`;
+        }
+        // Otomatis pilih termin pertama yang belum lunas saat input baru
+        if (!document.getElementById('feId').value && terminEl) {
+          const t = normalizeProjectTermin(proj);
+          const firstUnpaid = ['dp', 't1', 't2', 'lunas'].find((k) => !t[k].paid);
+          if (firstUnpaid) terminEl.value = firstUnpaid;
+        }
+      } else {
+        if (bonusEl) bonusEl.value = 0;
+        if (hintEl) {
+          hintEl.textContent = 'Pemasukan Non-Proyek: Rate Bonus default 0%, 100% dana dibagi ke pos keuangan lainnya.';
+        }
+        if (terminEl) terminEl.value = 'other';
+      }
+
+      handleFeTerminChange();
+    }
+
+    function handleFeTerminChange() {
+      const projId = document.getElementById('feProject')?.value || '__NON_PROJECT__';
+      const terminKey = document.getElementById('feTermin')?.value || 'other';
+      const proj = state.projects.find((p) => p.id === projId);
+      const amtEl = document.getElementById('feAmount');
+
+      if (proj && ['dp', 't1', 't2', 'lunas'].includes(terminKey)) {
+        const t = normalizeProjectTermin(proj);
+        if (amtEl && !document.getElementById('feId').value) {
+          amtEl.value = Number(t[terminKey].amount) || 0;
+        }
+      }
+      updateFeTerminSyncVisibility();
+      updateFinancialEntryPreview();
+    }
+
+    function updateFinancialEntryPreview() {
+      const container = document.getElementById('feSplitPreview');
+      if (!container) return;
+      const amount = Number(document.getElementById('feAmount')?.value) || 0;
+      const bonusPct = Number(document.getElementById('feBonusPercent')?.value) || 0;
+      const bd = calcFinancialBreakdown(amount, bonusPct, state.financialPots);
+
+      const rows = [];
+      rows.push(`
+        <div class="flex items-center justify-between rounded-lg bg-studio-brassSoft/70 px-3 py-1.5">
+          <span class="font-semibold text-studio-brass">Bonus Tim Proyek (${bd.bonusPercent}% dari uang masuk)</span>
+          <span class="font-bold text-studio-brass">${formatRp(bd.bonusAmount)}</span>
+        </div>
+      `);
+      bd.pots.forEach((pt) => {
+        const theme = POT_COLOR_THEMES[pt.color] || POT_COLOR_THEMES.emerald;
+        rows.push(`
+          <div class="flex items-center justify-between rounded-lg bg-white px-3 py-1.5 border border-studio-subtle/70">
+            <span class="text-studio-ink">
+              <span class="inline-block h-2 w-2 rounded-full ${theme.dot} mr-1.5"></span>
+              <strong>${escapeHtml(pt.name)}</strong>
+              <span class="text-[10px] text-studio-muted">(${pt.configPercent}% sisa • ${pt.effectivePercent}% total)</span>
+            </span>
+            <span class="font-bold ${theme.text}">${formatRp(pt.amount)}</span>
+          </div>
+        `);
+      });
+      rows.push(`
+        <div class="flex items-center justify-between border-t border-studio-subtle pt-2 font-bold text-studio-ink">
+          <span>TOTAL TERBAGI (100%)</span>
+          <span class="text-studio-accent">${formatRp(bd.totalAmount)}</span>
+        </div>
+      `);
+
+      container.innerHTML = rows.join('');
+    }
+
+    function saveFinancialEntryModal(e) {
+      e.preventDefault();
+      const id = document.getElementById('feId').value;
+      const date = document.getElementById('feDate').value;
+      const projectId = document.getElementById('feProject').value;
+      const terminKey = document.getElementById('feTermin').value;
+      const amount = Math.round(Number(document.getElementById('feAmount').value) || 0);
+      const bonusPercent = Number(document.getElementById('feBonusPercent').value) || 0;
+      const method = (document.getElementById('feMethod').value || '').trim() || 'Transfer';
+      const notes = (document.getElementById('feNotes').value || '').trim() || '-';
+      const distributed = document.getElementById('feDistributed').checked;
+      const syncTermin = document.getElementById('feSyncTermin').checked;
+
+      if (!date || amount <= 0) {
+        showToast('Tanggal masuk dan nominal uang masuk (> Rp 0) wajib diisi.', 'warning');
+        return;
+      }
+
+      const proj = state.projects.find((p) => p.id === projectId);
+      const projectName = proj ? proj.name : 'Non-Proyek / Lainnya';
+      const customBonusOverride = proj ? Math.abs(bonusPercent - (Number(proj.bonusPercent) || 0)) > 0.001 : false;
+
+      if (!Array.isArray(state.financialEntries)) state.financialEntries = [];
+
+      const payload = {
+        date,
+        projectId,
+        projectName,
+        terminKey,
+        amount,
+        bonusPercent,
+        customBonusOverride,
+        method,
+        notes,
+        distributed,
+      };
+
+      if (id) {
+        const existing = state.financialEntries.find((x) => x.id === id);
+        if (existing) Object.assign(existing, payload);
+      } else {
+        state.financialEntries.unshift({
+          id: `fin-${Date.now()}`,
+          ...payload,
+        });
+      }
+
+      let terminUpdated = false;
+      if (proj && syncTermin && ['dp', 't1', 't2', 'lunas'].includes(terminKey)) {
+        proj.termin = normalizeProjectTermin(proj);
+        if (!proj.termin[terminKey].paid) {
+          proj.termin[terminKey].paid = true;
+          terminUpdated = true;
+        }
+      }
+
+      saveState();
+      cloudSyncFinancial();
+      if (terminUpdated) cloudSyncProjects();
+      closeFinancialEntryModal();
+      populateSelects();
+      renderAll();
+      showToast(
+        terminUpdated
+          ? `Uang masuk ${formatRp(amount)} disimpan & termin ${terminKey.toUpperCase()} ${proj.name} ditandai LUNAS.`
+          : `Uang masuk ${formatRp(amount)} berhasil dicatat & dibagi ke pos keuangan.`
+      );
+    }
+
+    function toggleFinancialDistributed(id) {
+      const entry = (state.financialEntries || []).find((e) => e.id === id);
+      if (!entry) return;
+      entry.distributed = !entry.distributed;
+      saveState();
+      cloudSyncFinancial();
+      renderFinancial();
+      showToast(entry.distributed ? 'Dana ditandai sudah dipindahkan ke pos.' : 'Status distribusi diubah ke Belum Dipindah.');
+    }
+
+    function openDeleteFinancialConfirm(id) {
+      const entry = (state.financialEntries || []).find((e) => e.id === id);
+      if (!entry) return;
+      pendingDeleteFinancialId = id;
+      const lbl = document.getElementById('deleteFinancialLabel');
+      if (lbl) lbl.textContent = `${entry.projectName || 'Transaksi'} (${formatRp(entry.amount)})`;
+      const modal = document.getElementById('deleteFinancialConfirmModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeDeleteFinancialConfirm() {
+      pendingDeleteFinancialId = null;
+      const modal = document.getElementById('deleteFinancialConfirmModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function confirmDeleteFinancial() {
+      if (!pendingDeleteFinancialId) return;
+      state.financialEntries = (state.financialEntries || []).filter((e) => e.id !== pendingDeleteFinancialId);
+      saveState();
+      cloudSyncFinancial();
+      closeDeleteFinancialConfirm();
+      renderAll();
+      showToast('Catatan uang masuk berhasil dihapus.');
+    }
+
+    // Modal Atur Daftar & Persentase Pos Keuangan
+    function renderFinancialPotEditorRow(pot) {
+      const colorOptions = Object.keys(POT_COLOR_THEMES)
+        .map((c) => `<option value="${c}" ${pot.color === c ? 'selected' : ''}>${c.toUpperCase()}</option>`)
+        .join('');
+      return `
+        <div class="fp-row grid grid-cols-12 items-center gap-2 rounded-xl border border-studio-subtle bg-studio-bg/60 p-2.5" data-pot-id="${escapeHtml(pot.id)}">
+          <div class="col-span-12 sm:col-span-4">
+            <label class="mb-0.5 block text-[10px] font-semibold text-studio-muted">Nama Pos *</label>
+            <input type="text" required value="${escapeHtml(pot.name)}" placeholder="Nama pos" class="fp-name w-full rounded-lg border border-studio-subtle bg-white px-2.5 py-1.5 text-xs font-semibold text-studio-ink" oninput="updateFinancialPotsModalPreview()" />
+          </div>
+          <div class="col-span-4 sm:col-span-2">
+            <label class="mb-0.5 block text-[10px] font-semibold text-studio-muted">Persen (%)</label>
+            <input type="number" min="0" max="100" step="0.5" required value="${Number(pot.percent) || 0}" class="fp-percent w-full rounded-lg border border-studio-subtle bg-white px-2.5 py-1.5 text-xs font-bold text-studio-accent" oninput="updateFinancialPotsModalPreview()" />
+          </div>
+          <div class="col-span-5 sm:col-span-2">
+            <label class="mb-0.5 block text-[10px] font-semibold text-studio-muted">Warna</label>
+            <select class="fp-color w-full rounded-lg border border-studio-subtle bg-white px-2 py-1.5 text-[11px] font-semibold" onchange="updateFinancialPotsModalPreview()">
+              ${colorOptions}
+            </select>
+          </div>
+          <div class="col-span-10 sm:col-span-3">
+            <label class="mb-0.5 block text-[10px] font-semibold text-studio-muted">Rekening / Ket.</label>
+            <input type="text" value="${escapeHtml(pot.account || '')}" placeholder="Opsional" class="fp-account w-full rounded-lg border border-studio-subtle bg-white px-2.5 py-1.5 text-xs text-studio-ink" />
+          </div>
+          <div class="col-span-2 sm:col-span-1 flex justify-end pt-3.5">
+            <button type="button" onclick="removeFinancialPotRow(this)" title="Hapus pos ini" class="rounded-lg border border-rose-200 bg-white px-2 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50">✕</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function openFinancialPotsModal() {
+      const container = document.getElementById('fpListContainer');
+      if (!container) return;
+      const list = Array.isArray(state.financialPots) && state.financialPots.length ? state.financialPots : DEFAULT_FINANCIAL_POTS;
+      container.innerHTML = list.map((p) => renderFinancialPotEditorRow(p)).join('');
+      updateFinancialPotsModalPreview();
+
+      const modal = document.getElementById('financialPotsModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeFinancialPotsModal() {
+      const modal = document.getElementById('financialPotsModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function addFinancialPotRow() {
+      const container = document.getElementById('fpListContainer');
+      if (!container) return;
+      const colors = Object.keys(POT_COLOR_THEMES);
+      const count = container.querySelectorAll('.fp-row').length;
+      const newPot = {
+        id: `pot-${Date.now()}-${count}`,
+        name: '',
+        percent: 0,
+        color: colors[count % colors.length],
+        account: '',
+      };
+      container.insertAdjacentHTML('beforeend', renderFinancialPotEditorRow(newPot));
+      updateFinancialPotsModalPreview();
+    }
+
+    function removeFinancialPotRow(btn) {
+      const container = document.getElementById('fpListContainer');
+      if (!container) return;
+      if (container.querySelectorAll('.fp-row').length <= 1) {
+        showToast('Minimal harus ada 1 pos pembagian keuangan.', 'warning');
+        return;
+      }
+      const row = btn.closest('.fp-row');
+      if (row) row.remove();
+      updateFinancialPotsModalPreview();
+    }
+
+    function readPotsFromModal() {
+      const rows = Array.from(document.querySelectorAll('#fpListContainer .fp-row'));
+      return rows.map((row, idx) => ({
+        id: row.dataset.potId || `pot-${Date.now()}-${idx}`,
+        name: (row.querySelector('.fp-name')?.value || '').trim() || `Pos ${idx + 1}`,
+        percent: Number(row.querySelector('.fp-percent')?.value) || 0,
+        color: row.querySelector('.fp-color')?.value || 'emerald',
+        account: (row.querySelector('.fp-account')?.value || '').trim(),
+      }));
+    }
+
+    function updateFinancialPotsModalPreview() {
+      const pots = readPotsFromModal();
+      const totalPct = Math.round(pots.reduce((acc, p) => acc + (Number(p.percent) || 0), 0) * 100) / 100;
+      const isValid = Math.abs(totalPct - 100) < 0.01;
+
+      const badge = document.getElementById('fpTotalBadge');
+      if (badge) {
+        badge.textContent = `${totalPct}%`;
+        badge.className = isValid
+          ? 'rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700'
+          : 'rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700';
+      }
+
+      const warn = document.getElementById('fpTotalWarning');
+      if (warn) warn.classList.toggle('hidden', isValid);
+
+      const simEl = document.getElementById('fpSimPreview');
+      if (simEl) {
+        const bd = calcFinancialBreakdown(10000000, 5, pots);
+        const items = bd.pots.map((pt) => `${escapeHtml(pt.name)}: <strong>${formatRp(pt.amount)}</strong>`).join(' • ');
+        simEl.innerHTML = `<div class="font-semibold text-studio-ink mb-1">Simulasi Uang Masuk Rp 10.000.000 (Proyek Rate Bonus 5%):</div>
+          <div><strong class="text-studio-brass">Bonus Tim Proyek (5%): ${formatRp(bd.bonusAmount)}</strong> • ${items}</div>`;
+      }
+    }
+
+    function saveFinancialPotsModal(e) {
+      e.preventDefault();
+      const pots = readPotsFromModal();
+      const totalPct = Math.round(pots.reduce((acc, p) => acc + (Number(p.percent) || 0), 0) * 100) / 100;
+      if (Math.abs(totalPct - 100) >= 0.01) {
+        showToast(`Total persentase pos harus 100% (saat ini ${totalPct}%).`, 'error');
+        return;
+      }
+
+      state.financialPots = pots;
+      saveState();
+      cloudSyncFinancial();
+      closeFinancialPotsModal();
+      renderAll();
+      showToast('Pengaturan pos pembagian keuangan berhasil disimpan.');
     }
 
     // ==================== TAB 7: BONUS PROYEK ====================
@@ -5575,11 +6702,17 @@
       const card = document.getElementById('payslipCard');
       if (!card) return;
       const staffName = (document.getElementById('slipStaffSelect')?.value || 'Staff').replace(/\s+/g, '_');
+      const openTag = (tag, attrs = '') => '<' + tag + (attrs ? ' ' + attrs : '') + '>';
+      const closeTag = (tag) => '<' + '/' + tag + '>';
       const htmlContent = [
-        '<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8" />',
-        '<title>Slip Gaji ' + escapeHtml(staffName) + '<' + '/title>',
-        '<style>body{font-family:Inter,system-ui,sans-serif;background:#F7F6F2;padding:24px;color:#1C1B18} .sheet{max-width:680px;margin:0 auto;background:#fff;border:1px solid #E5E2D9;border-radius:16px;padding:32px}<' + '/style>',
-        '<' + '/head><' + 'body><div class="sheet">' + card.innerHTML + '</div><' + '/body><' + '/html>',
+        '<' + '!DOCTYPE html>',
+        openTag('html', 'lang="id"'),
+        openTag('head') + '<' + 'meta charset="UTF-8" />',
+        openTag('title') + 'Slip Gaji ' + escapeHtml(staffName) + closeTag('title'),
+        openTag('style') +
+          'body{font-family:Inter,system-ui,sans-serif;background:#F7F6F2;padding:24px;color:#1C1B18} .sheet{max-width:680px;margin:0 auto;background:#fff;border:1px solid #E5E2D9;border-radius:16px;padding:32px}' +
+          closeTag('style'),
+        closeTag('head') + openTag('body') + '<div class="sheet">' + card.innerHTML + '</div>' + closeTag('body') + closeTag('html'),
       ].join('');
       const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -5599,7 +6732,7 @@
     function updateBackupStatsInfo() {
       const el = document.getElementById('backupStatsInfo');
       if (!el) return;
-      el.textContent = `Data tersimpan: ${state.staffList.length} Staff Kontrak • ${state.freelanceStaff.length} Freelance • ${state.dailyLogs.length} Log Presensi • ${state.freelanceLogs.length} Log Freelance • ${state.projects.length} Proyek.`;
+      el.textContent = `Data tersimpan: ${state.staffList.length} Staff Kontrak • ${state.freelanceStaff.length} Freelance • ${state.dailyLogs.length} Log Presensi • ${state.freelanceLogs.length} Log Freelance • ${state.projects.length} Proyek • ${(state.financialEntries || []).length} Transaksi Financial.`;
     }
 
     function handleExportBackupJson() {
@@ -5685,6 +6818,13 @@
           hourlyRate: f.hourlyRate !== undefined ? Number(f.hourlyRate) : (f.dailyRate !== undefined ? Number(f.dailyRate) : 25000),
           mealRate: f.mealRate !== undefined ? Number(f.mealRate) : 25000,
         })),
+        financialPots:
+          Array.isArray(pendingImportData.financialPots) && pendingImportData.financialPots.length
+            ? pendingImportData.financialPots
+            : def.financialPots,
+        financialEntries: Array.isArray(pendingImportData.financialEntries)
+          ? pendingImportData.financialEntries
+          : [],
         projects: (pendingImportData.projects || []).map((p) => ({
           ...p,
           bonusPercent: p.bonusPercent !== undefined ? Number(p.bonusPercent) : 5,
@@ -5716,9 +6856,10 @@
     function confirmClearDummyData() {
       const clearLogs = document.getElementById('clearLogsCheck')?.checked;
       const clearProjects = document.getElementById('clearProjectsCheck')?.checked;
+      const clearFinancial = document.getElementById('clearFinancialCheck')?.checked;
       const clearStaff = document.getElementById('clearStaffCheck')?.checked;
 
-      if (!clearLogs && !clearProjects && !clearStaff) {
+      if (!clearLogs && !clearProjects && !clearFinancial && !clearStaff) {
         showToast('Pilih minimal satu kategori data untuk dibersihkan.', 'warning');
         return;
       }
@@ -5729,6 +6870,9 @@
       }
       if (clearProjects) {
         state.projects = [];
+      }
+      if (clearFinancial) {
+        state.financialEntries = [];
       }
       if (clearStaff) {
         state.staffList = [];
@@ -5815,6 +6959,7 @@
       renderPresensiLogs();
       renderFreelanceLogs();
       renderProjectManagement();
+      renderFinancial();
       renderProjects();
       renderPayroll();
       renderSlipGaji();
@@ -5900,6 +7045,24 @@
       saveProjectMgmtModal,
       renderProjectManagement,
       toggleProjectTerminPaid,
+      renderFinancial,
+      openFinancialEntryModal,
+      closeFinancialEntryModal,
+      handleFeProjectChange,
+      handleFeTerminChange,
+      updateFinancialEntryPreview,
+      saveFinancialEntryModal,
+      toggleFinancialDistributed,
+      openDeleteFinancialConfirm,
+      closeDeleteFinancialConfirm,
+      confirmDeleteFinancial,
+      openFinancialPotsModal,
+      closeFinancialPotsModal,
+      addFinancialPotRow,
+      removeFinancialPotRow,
+      updateFinancialPotsModalPreview,
+      saveFinancialPotsModal,
+      syncPaidTerminsToFinancial,
       renderProjects,
       openProjectModal,
       closeProjectModal,
