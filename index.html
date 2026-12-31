@@ -7,8 +7,8 @@
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- html2pdf.js CDN untuk Download PDF Slip Gaji -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <!-- html2pdf.js CDN untuk Download PDF Slip Gaji (defer agar tidak menghambat parsing skrip utama) -->
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <!-- Google Fonts: Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -61,6 +61,9 @@
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
+    .hidden {
+      display: none;
+    }
     @media print {
       body * {
         visibility: hidden;
@@ -87,7 +90,7 @@
   <!-- ==================== LANDING PAGE ==================== -->
   <section id="landingPage" class="relative flex min-h-screen flex-col justify-between overflow-hidden bg-studio-bg">
     <!-- Aksen garis arsitektural halus di latar belakang -->
-    <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+    <div class="pointer-events-none absolute inset-0 overflow-hidden" style="pointer-events: none;" aria-hidden="true">
       <div class="absolute -top-24 right-0 h-96 w-96 rounded-full bg-studio-accentSoft/60 blur-3xl"></div>
       <div class="absolute -bottom-24 left-0 h-80 w-80 rounded-full bg-studio-brassSoft/70 blur-3xl"></div>
     </div>
@@ -1052,6 +1055,7 @@
                 <th class="px-3 py-2.5 text-right">Rekap Hari &amp; Jam</th>
                 <th class="px-3 py-2.5 text-right">Fee Jam Kerja</th>
                 <th class="px-3 py-2.5 text-right">Uang Makan (OFFICE)</th>
+                <th class="px-3 py-2.5 text-right">Bonus Proyek</th>
                 <th class="px-3 py-2.5 text-right">Total Fee</th>
                 <th class="px-3 py-2.5 text-right">Slip</th>
               </tr>
@@ -2737,6 +2741,10 @@
         const merged = {
           ...def,
           ...parsed,
+          role: parsed.role === 'admin' ? 'admin' : 'staff',
+          activeYear: Number(parsed.activeYear) > 2020 ? Number(parsed.activeYear) : def.activeYear,
+          activeMonth: MONTHS.includes(parsed.activeMonth) ? parsed.activeMonth : def.activeMonth,
+          activeTab: typeof parsed.activeTab === 'string' && parsed.activeTab ? parsed.activeTab : def.activeTab,
           staffList: Array.isArray(parsed.staffList) ? parsed.staffList : def.staffList,
           freelanceStaff: Array.isArray(parsed.freelanceStaff)
             ? parsed.freelanceStaff.map((f) => ({
@@ -2926,7 +2934,8 @@
       try {
         const sep = url.includes('?') ? '&' : '?';
         const secret = getGsheetSecret();
-        const fetchUrl = `${url}${sep}t=${Date.now()}${secret ? `&secret=${encodeURIComponent(secret)}` : ''}`;
+        const secretQuery = secret ? '&secret=' + encodeURIComponent(secret) : '';
+        const fetchUrl = `${url}${sep}t=${Date.now()}${secretQuery}`;
         const res = await fetch(fetchUrl);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
@@ -3380,8 +3389,14 @@
       isPortalEntered = false;
       const landing = document.getElementById('landingPage');
       const shell = document.getElementById('appShell');
-      if (landing) landing.classList.remove('hidden');
-      if (shell) shell.classList.add('hidden');
+      if (landing) {
+        landing.classList.remove('hidden');
+        landing.style.display = '';
+      }
+      if (shell) {
+        shell.classList.add('hidden');
+        shell.style.display = 'none';
+      }
       updateLandingMeta();
     }
 
@@ -3389,12 +3404,20 @@
       isPortalEntered = true;
       const landing = document.getElementById('landingPage');
       const shell = document.getElementById('appShell');
-      if (landing) landing.classList.add('hidden');
-      if (shell) shell.classList.remove('hidden');
+      if (landing) {
+        landing.classList.add('hidden');
+        landing.style.display = 'none';
+      }
+      if (shell) {
+        shell.classList.remove('hidden');
+        shell.style.display = 'block';
+      }
 
       const allowedTab = state.role === 'admin' || STAFF_ALLOWED_TABS.includes(targetTab) ? targetTab : 'presensi';
       switchTab(allowedTab);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      try {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } catch (e) {}
     }
 
     function enterAdminFromLanding() {
@@ -3708,34 +3731,36 @@
       if (persist) saveState();
 
       document.querySelectorAll('.tab-section').forEach((sec) => {
-        sec.classList.toggle('hidden', sec.id !== `tab-${tabName}`);
+        const isTarget = sec.id === `tab-${tabName}`;
+        sec.classList.toggle('hidden', !isTarget);
+        sec.style.display = isTarget ? '' : 'none';
       });
       document.querySelectorAll('.tab-btn').forEach((btn) => {
         btn.classList.toggle('active', btn.dataset.tab === tabName);
       });
 
-      if (tabName === 'presensi') renderStaffOnlyLogs();
+      if (tabName === 'presensi') safeRun('renderStaffOnlyLogs', renderStaffOnlyLogs);
       if (tabName === 'freelance') {
-        syncFreelanceFormState();
-        renderStaffFreelanceLogs();
+        safeRun('syncFreelanceFormState', syncFreelanceFormState);
+        safeRun('renderStaffFreelanceLogs', renderStaffFreelanceLogs);
       }
-      if (tabName === 'dashboard') renderDashboard();
-      if (tabName === 'staff') renderStaffTables();
+      if (tabName === 'dashboard') safeRun('renderDashboard', renderDashboard);
+      if (tabName === 'staff') safeRun('renderStaffTables', renderStaffTables);
       if (tabName === 'absensi') {
-        renderPresensiLogs();
-        renderFreelanceLogs();
+        safeRun('renderPresensiLogs', renderPresensiLogs);
+        safeRun('renderFreelanceLogs', renderFreelanceLogs);
       }
-      if (tabName === 'proyek-mgmt') renderProjectManagement();
-      if (tabName === 'financial') renderFinancial();
-      if (tabName === 'bonus') renderProjects();
-      if (tabName === 'payroll') renderPayroll();
+      if (tabName === 'proyek-mgmt') safeRun('renderProjectManagement', renderProjectManagement);
+      if (tabName === 'financial') safeRun('renderFinancial', renderFinancial);
+      if (tabName === 'bonus') safeRun('renderProjects', renderProjects);
+      if (tabName === 'payroll') safeRun('renderPayroll', renderPayroll);
       if (tabName === 'slip') {
-        populateSlipStaffOptions();
-        renderSlipGaji();
+        safeRun('populateSlipStaffOptions', populateSlipStaffOptions);
+        safeRun('renderSlipGaji', renderSlipGaji);
       }
       if (tabName === 'pengaturan') {
-        updateBackupStatsInfo();
-        renderCloudSettingsUI();
+        safeRun('updateBackupStatsInfo', updateBackupStatsInfo);
+        safeRun('renderCloudSettingsUI', renderCloudSettingsUI);
       }
     }
 
@@ -3834,14 +3859,14 @@
             const workedMin = nowMin - inMin;
             const estOt = calcNormalWorkOvertime(existing.checkIn, nowHHMM());
             const extraMin = Math.max(0, workedMin - MIN_DAILY_WORK_MIN);
+            let otDetail = '';
+            if (estOt > 0) {
+              otDetail = ' • Estimasi lembur: <strong>' + formatHours(estOt) + ' jam</strong>';
+            } else if (extraMin > 0) {
+              otDetail = ' • Kelebihan ' + extraMin + ' mnt (&lt; 30 mnt belum lembur)';
+            }
             card.className = 'rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-xs text-emerald-900';
-            progressHtml = `<div class="mt-1.5 font-semibold text-emerald-800">Target 8 jam terpenuhi ✓ (Durasi saat ini: <strong>${formatDurationHM(workedMin)}</strong>${
-              estOt > 0
-                ? ` • Estimasi lembur: <strong>${formatHours(estOt)} jam</strong>`
-                : extraMin > 0
-                ? ` • Kelebihan ${extraMin} mnt (&lt; 30 mnt belum lembur)`
-                : ''
-            })</div>`;
+            progressHtml = `<div class="mt-1.5 font-semibold text-emerald-800">Target 8 jam terpenuhi ✓ (Durasi saat ini: <strong>${formatDurationHM(workedMin)}</strong>${otDetail})</div>`;
           }
         }
 
@@ -4491,7 +4516,8 @@
       const mealRate = Number(staff.mealRate) || 0;
       const feeTotal = Math.round(totalHours * hourlyRate);
       const mealTotal = officeDays * mealRate;
-      const total = feeTotal + mealTotal;
+      const bonus = getStaffBonusDetails(staff.name, month, yr);
+      const total = feeTotal + mealTotal + bonus.total;
 
       return {
         staff,
@@ -4502,6 +4528,8 @@
         mealRate,
         feeTotal,
         mealTotal,
+        bonusTotal: bonus.total,
+        bonusItems: bonus.items,
         total,
       };
     }
@@ -4521,8 +4549,9 @@
 
       const totalContract = contractRows.reduce((a, r) => a + r.total, 0);
       const totalFreelance = freelanceRows.reduce((a, r) => a + r.total, 0);
-      const totalBonus = contractRows.reduce((a, r) => a + r.bonusTotal, 0);
-
+      const totalBonus =
+        contractRows.reduce((a, r) => a + r.bonusTotal, 0) +
+        freelanceRows.reduce((a, r) => a + r.bonusTotal, 0);
       const activeProjects = state.projects.filter((p) => p.status !== 'Selesai');
       const totalProjectValue = state.projects.reduce((a, p) => a + (Number(p.value) || 0), 0);
 
@@ -5713,9 +5742,10 @@
       const tbody = document.getElementById('finEntriesBody');
       if (!tbody) return;
       if (!computedRows.length) {
-        tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-8 text-center text-xs text-studio-muted">Belum ada catatan uang masuk${
-          unsynced.length ? ` — klik tombol <strong>Sinkronkan Termin Lunas (${unsynced.length})</strong> atau <strong>+ Catat Uang Masuk</strong> di atas.` : '.'
-        }</td></tr>`;
+        const emptyHint = unsynced.length
+          ? ' — klik tombol <strong>Sinkronkan Termin Lunas (' + unsynced.length + ')</strong> atau <strong>+ Catat Uang Masuk</strong> di atas.'
+          : '.';
+        tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-8 text-center text-xs text-studio-muted">Belum ada catatan uang masuk${emptyHint}</td></tr>`;
         return;
       }
 
@@ -6454,7 +6484,7 @@
       if (fBody) {
         const rows = state.freelanceStaff.map((s) => calcFreelancePayrollRow(s, month, year));
         if (!rows.length) {
-          fBody.innerHTML = '<tr><td colspan="6" class="px-4 py-6 text-center text-xs text-studio-muted">Belum ada staff freelance.</td></tr>';
+          fBody.innerHTML = '<tr><td colspan="7" class="px-4 py-6 text-center text-xs text-studio-muted">Belum ada staff freelance.</td></tr>';
         } else {
           fBody.innerHTML = rows
             .map(
@@ -6473,6 +6503,7 @@
                   <div>${formatRp(r.mealTotal)}</div>
                   <div class="text-[10px] text-studio-muted">${r.officeDays} OFFICE × ${formatRp(r.mealRate)}</div>
                 </td>
+                <td class="px-3 py-2.5 text-right font-semibold text-studio-brass">${formatRp(r.bonusTotal)}</td>
                 <td class="px-3 py-2.5 text-right font-bold text-studio-accent">${formatRp(r.total)}</td>
                 <td class="px-3 py-2.5 text-right">
                   <button type="button" onclick="openSlipFor('freelance', '${escapeHtml(r.staff.name)}')" class="rounded-lg bg-studio-brassSoft px-2.5 py-1 text-[11px] font-semibold text-studio-brass hover:bg-studio-brass hover:text-white">Lihat Slip</button>
@@ -6519,6 +6550,23 @@
         const staff = state.freelanceStaff.find((s) => s.name === staffName);
         if (!staff) return;
         const r = calcFreelancePayrollRow(staff, month, year);
+        const freelanceBonusListHtml = r.bonusItems.length
+          ? `<div class="mt-3 rounded-xl border border-studio-subtle bg-studio-bg/60 p-3">
+              <div class="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-studio-muted">Rincian Bonus Proyek Cair (${escapeHtml(month)} ${year})</div>
+              <div class="space-y-1 text-[11px]">
+                ${r.bonusItems
+                  .map(
+                    (item) => `
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-studio-ink">${escapeHtml(item.projectName)} — ${escapeHtml(item.phaseLabel)} <span class="text-studio-muted">(${escapeHtml(item.role)}, ${escapeHtml(item.split)})</span></span>
+                      <span class="font-semibold text-studio-brass">${formatRp(item.amount)}</span>
+                    </div>
+                  `
+                  )
+                  .join('')}
+              </div>
+            </div>`
+          : '';
         card.innerHTML = `
           <div class="border-b border-studio-subtle pb-4 flex items-start justify-between gap-4">
             <div>
@@ -6560,8 +6608,14 @@
                 <td class="py-2.5 text-studio-ink">Uang Makan Mode OFFICE (${r.officeDays} hari × ${formatRp(r.mealRate)})</td>
                 <td class="py-2.5 text-right font-semibold">${formatRp(r.mealTotal)}</td>
               </tr>
+              <tr>
+                <td class="py-2.5 text-studio-ink">Bonus Proyek</td>
+                <td class="py-2.5 text-right font-semibold text-studio-brass">${formatRp(r.bonusTotal)}</td>
+              </tr>
             </tbody>
           </table>
+
+          ${freelanceBonusListHtml}
 
           <div class="mt-4 flex items-center justify-between rounded-xl bg-studio-accent px-4 py-3 text-white">
             <span class="text-xs font-semibold uppercase tracking-wide">Total Fee Diterima</span>
@@ -6712,7 +6766,7 @@
         openTag('style') +
           'body{font-family:Inter,system-ui,sans-serif;background:#F7F6F2;padding:24px;color:#1C1B18} .sheet{max-width:680px;margin:0 auto;background:#fff;border:1px solid #E5E2D9;border-radius:16px;padding:32px}' +
           closeTag('style'),
-        closeTag('head') + openTag('body') + '<div class="sheet">' + card.innerHTML + '</div>' + closeTag('body') + closeTag('html'),
+        closeTag('head') + openTag('body') + openTag('div', 'class="sheet"') + card.innerHTML + closeTag('div') + closeTag('body') + closeTag('html'),
       ].join('');
       const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -6951,47 +7005,53 @@
     }
 
     // ==================== RENDER ALL & INIT ====================
+    function safeRun(label, fn) {
+      try {
+        fn();
+      } catch (err) {
+        console.error(`Error pada ${label}:`, err);
+      }
+    }
+
     function renderAll() {
-      renderStaffOnlyLogs();
-      renderStaffFreelanceLogs();
-      renderDashboard();
-      renderStaffTables();
-      renderPresensiLogs();
-      renderFreelanceLogs();
-      renderProjectManagement();
-      renderFinancial();
-      renderProjects();
-      renderPayroll();
-      renderSlipGaji();
-      updateBackupStatsInfo();
-      updateCloudStatusBadge();
+      safeRun('renderStaffOnlyLogs', renderStaffOnlyLogs);
+      safeRun('renderStaffFreelanceLogs', renderStaffFreelanceLogs);
+      safeRun('renderDashboard', renderDashboard);
+      safeRun('renderStaffTables', renderStaffTables);
+      safeRun('renderPresensiLogs', renderPresensiLogs);
+      safeRun('renderFreelanceLogs', renderFreelanceLogs);
+      safeRun('renderProjectManagement', renderProjectManagement);
+      safeRun('renderFinancial', renderFinancial);
+      safeRun('renderProjects', renderProjects);
+      safeRun('renderPayroll', renderPayroll);
+      safeRun('renderSlipGaji', renderSlipGaji);
+      safeRun('updateBackupStatsInfo', updateBackupStatsInfo);
+      safeRun('updateCloudStatusBadge', updateCloudStatusBadge);
     }
 
     function initApp() {
-      try {
+      safeRun('initDates', () => {
         const today = getTodayLocalDateString();
         const staffDateEl = document.getElementById('staffFormDate');
         const sfDateEl = document.getElementById('sfDate');
         if (staffDateEl && !staffDateEl.value) staffDateEl.value = today;
         if (sfDateEl && !sfDateEl.value) sfDateEl.value = today;
+      });
 
-        populateSelects();
-        handleStaffDateChange();
-        syncFreelanceFormState();
-        applyRoleUI();
-        renderAll();
-        showLandingPage();
+      safeRun('populateSelects', populateSelects);
+      safeRun('handleStaffDateChange', handleStaffDateChange);
+      safeRun('syncFreelanceFormState', syncFreelanceFormState);
+      safeRun('applyRoleUI', applyRoleUI);
+      renderAll();
+      safeRun('showLandingPage', showLandingPage);
 
-        // Tarik data terbaru otomatis dari Google Sheets jika sudah terhubung
-        if (getGsheetUrl()) {
-          pullFromGoogleSheets(true);
-        }
-
-        updateLiveClocks();
-        setInterval(updateLiveClocks, 1000);
-      } catch (err) {
-        console.error('Gagal inisialisasi aplikasi:', err);
+      // Tarik data terbaru otomatis dari Google Sheets jika sudah terhubung
+      if (getGsheetUrl()) {
+        pullFromGoogleSheets(true);
       }
+
+      safeRun('updateLiveClocks', updateLiveClocks);
+      setInterval(updateLiveClocks, 1000);
     }
 
     // Ekspos seluruh handler ke window agar inline onclick/onchange/onsubmit selalu terdefinisi
